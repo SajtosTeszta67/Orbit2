@@ -1,7 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/loader/GameEvent.hpp>
 #include <Geode/loader/SettingV3.hpp>
-#include <Geode/binding/CCEGLView.hpp>
+#include <Geode/modify/CCEGLView.hpp>
 #include <Geode/cocos/shaders/CCGLProgram.h>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
