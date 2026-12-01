@@ -50,12 +50,18 @@ namespace {
             "gl_FragColor=c;"
             "}";
 
-        auto program = CCGLProgram::createWithByteArrays(vertex, fragment);
-        if (!program) return nullptr;
+        auto program = new CCGLProgram();
+        if (!program->initWithVertexShaderByteArray(vertex, fragment)) {
+            program->release();
+            return nullptr;
+        }
         program->addAttribute("a_position", kCCVertexAttrib_Position);
         program->addAttribute("a_color", kCCVertexAttrib_Color);
         program->addAttribute("a_texCoord", kCCVertexAttrib_TexCoords);
-        if (!program->link()) return nullptr;
+        if (!program->link()) {
+            program->release();
+            return nullptr;
+        }
         program->updateUniforms();
         return program;
     }
@@ -86,12 +92,18 @@ namespace {
             "gl_FragColor=c;"
             "}";
 
-        auto program = CCGLProgram::createWithByteArrays(vertex, fragment);
-        if (!program) return nullptr;
+        auto program = new CCGLProgram();
+        if (!program->initWithVertexShaderByteArray(vertex, fragment)) {
+            program->release();
+            return nullptr;
+        }
         program->addAttribute("a_position", kCCVertexAttrib_Position);
         program->addAttribute("a_color", kCCVertexAttrib_Color);
         program->addAttribute("a_texCoord", kCCVertexAttrib_TexCoords);
-        if (!program->link()) return nullptr;
+        if (!program->link()) {
+            program->release();
+            return nullptr;
+        }
         program->updateUniforms();
         return program;
     }
@@ -138,7 +150,10 @@ namespace {
             m_glow->setContentSize({574.f, 390.f});
             m_glow->setColor(BLUE);
             m_glow->setOpacity(54);
-            if (auto shader = createOrbitBloomShader()) m_glow->setShaderProgram(shader);
+            if (auto shader = createOrbitBloomShader()) {
+                m_glow->setShaderProgram(shader);
+                shader->release();
+            }
             m_window->addChild(m_glow);
             m_glow->runAction(CCRepeatForever::create(CCSequence::create(
                 CCFadeTo::create(1.25f, 92), CCFadeTo::create(1.25f, 38), nullptr
@@ -156,7 +171,10 @@ namespace {
                 texture->setScaleX(556.f / texture->getContentSize().width);
                 texture->setScaleY(372.f / texture->getContentSize().height);
                 texture->setOpacity(44);
-                if (auto shader = createOrbitSurfaceShader()) texture->setShaderProgram(shader);
+                if (auto shader = createOrbitSurfaceShader()) {
+                    texture->setShaderProgram(shader);
+                    shader->release();
+                }
                 panel->addChild(texture);
             }
 
@@ -237,8 +255,8 @@ namespace {
             if (m_pageContent) m_pageContent->removeFromParent();
             m_pageContent = CCNode::create();
             m_window->addChild(m_pageContent, 3);
-            m_pageContent->setOpacity(0);
-            m_pageContent->runAction(CCFadeTo::create(0.14f, 255));
+            m_pageContent->setScale(0.96f);
+            m_pageContent->runAction(CCEaseBackOut::create(CCScaleTo::create(0.14f, 1.f)));
             m_featureMenu = CCMenu::create();
             m_featureMenu->setPosition({0.f, 0.f});
             m_pageContent->addChild(m_featureMenu, 2);
@@ -407,7 +425,8 @@ class $modify(OrbitBaseLayer, GJBaseGameLayer) {
     double getModifiedDelta(float dt) {
         auto original = GJBaseGameLayer::getModifiedDelta(dt);
         auto play = PlayLayer::get();
-        if (play == this && featureEnabled("ui-speedhack")) return original * 2.0;
+        if (play && static_cast<GJBaseGameLayer*>(play) == static_cast<GJBaseGameLayer*>(this) &&
+            featureEnabled("ui-speedhack")) return original * 2.0;
         return original;
     }
 };
@@ -425,8 +444,8 @@ class $modify(OrbitPlayLayer, PlayLayer) {
         bool retryQueued = false;
     };
 
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
         this->addChild(OrbitClientMenu::create(), MENU_Z);
 
         auto win = CCDirector::sharedDirector()->getWinSize();
@@ -477,47 +496,46 @@ class $modify(OrbitPlayLayer, PlayLayer) {
 
     void update(float dt) {
         PlayLayer::update(dt);
-        auto& fields = *m_fields;
         if (dt > 0.f && dt < 1.f) {
             float instant = 1.f / dt;
-            fields.smoothedFps = fields.smoothedFps <= 0.f ? instant : fields.smoothedFps * 0.88f + instant * 0.12f;
+            m_fields->smoothedFps = m_fields->smoothedFps <= 0.f ? instant : m_fields->smoothedFps * 0.88f + instant * 0.12f;
         }
-        if (!m_playerDied && !m_isPaused && dt > 0.f) fields.runSeconds += dt;
+        if (!m_playerDied && !m_isPaused && dt > 0.f) m_fields->runSeconds += dt;
 
-        if (fields.deathHitboxes) {
-            fields.hitboxTimeLeft -= dt;
-            if (fields.hitboxTimeLeft <= 0.f) {
-                fields.deathHitboxes->removeFromParent();
-                fields.deathHitboxes = nullptr;
+        if (m_fields->deathHitboxes) {
+            m_fields->hitboxTimeLeft -= dt;
+            if (m_fields->hitboxTimeLeft <= 0.f) {
+                m_fields->deathHitboxes->removeFromParent();
+                m_fields->deathHitboxes = nullptr;
             }
         }
 
         if (featureEnabled("ui-live-hitbox") && m_player1 && !m_player1->m_isDead) {
             auto rect = m_player1->getObjectRect();
             constexpr float thickness = 2.f;
-            fields.liveBars[0]->setPosition({rect.origin.x, rect.origin.y});
-            fields.liveBars[0]->setContentSize({rect.size.width, thickness});
-            fields.liveBars[1]->setPosition({rect.origin.x, rect.getMaxY() - thickness});
-            fields.liveBars[1]->setContentSize({rect.size.width, thickness});
-            fields.liveBars[2]->setPosition({rect.origin.x, rect.origin.y});
-            fields.liveBars[2]->setContentSize({thickness, rect.size.height});
-            fields.liveBars[3]->setPosition({rect.getMaxX() - thickness, rect.origin.y});
-            fields.liveBars[3]->setContentSize({thickness, rect.size.height});
-            fields.liveBox->setVisible(true);
-        } else if (fields.liveBox) {
-            fields.liveBox->setVisible(false);
+            m_fields->liveBars[0]->setPosition({rect.origin.x, rect.origin.y});
+            m_fields->liveBars[0]->setContentSize({rect.size.width, thickness});
+            m_fields->liveBars[1]->setPosition({rect.origin.x, rect.getMaxY() - thickness});
+            m_fields->liveBars[1]->setContentSize({rect.size.width, thickness});
+            m_fields->liveBars[2]->setPosition({rect.origin.x, rect.origin.y});
+            m_fields->liveBars[2]->setContentSize({thickness, rect.size.height});
+            m_fields->liveBars[3]->setPosition({rect.getMaxX() - thickness, rect.origin.y});
+            m_fields->liveBars[3]->setContentSize({thickness, rect.size.height});
+            m_fields->liveBox->setVisible(true);
+        } else if (m_fields->liveBox) {
+            m_fields->liveBox->setVisible(false);
         }
 
-        if (fields.retryQueued) {
-            fields.retryTimeLeft -= dt;
-            if (fields.retryTimeLeft <= 0.f) {
-                fields.retryQueued = false;
-                fields.runSeconds = 0.f;
+        if (m_fields->retryQueued) {
+            m_fields->retryTimeLeft -= dt;
+            if (m_fields->retryTimeLeft <= 0.f) {
+                m_fields->retryQueued = false;
+                m_fields->runSeconds = 0.f;
                 this->resetLevel();
             }
         }
 
-        if (fields.hud) {
+        if (m_fields->hud) {
             bool any = false;
             char text[512] = {};
             auto append = [&](char const* line) {
@@ -529,15 +547,15 @@ class $modify(OrbitPlayLayer, PlayLayer) {
             if (featureEnabled("ui-run-status")) {
                 bool modified = featureEnabled("ui-noclip") || featureEnabled("ui-speedhack");
                 append(modified ? "ORBIT  /  MODIFIED RUN" : "ORBIT  /  CLEAN RUN");
-                fields.hud->setColor(modified ? ccColor3B{255, 116, 142} : ccColor3B{128, 232, 174});
+                m_fields->hud->setColor(modified ? ccColor3B{255, 116, 142} : ccColor3B{128, 232, 174});
             } else {
-                fields.hud->setColor({184, 223, 255});
+                m_fields->hud->setColor({184, 223, 255});
             }
             if (featureEnabled("ui-practice-tag") && (featureEnabled("ui-noclip") || featureEnabled("ui-speedhack"))) {
                 append("LOCAL PRACTICE TOOLS ACTIVE");
             }
             if (featureEnabled("ui-fps")) {
-                std::snprintf(line, sizeof(line), "FPS  %.0f", fields.smoothedFps);
+                std::snprintf(line, sizeof(line), "FPS  %.0f", m_fields->smoothedFps);
                 append(line);
             }
             if (featureEnabled("ui-attempts")) {
@@ -545,9 +563,9 @@ class $modify(OrbitPlayLayer, PlayLayer) {
                 append(line);
             }
             if (featureEnabled("ui-timer")) {
-                int total = static_cast<int>(fields.runSeconds);
+                int total = static_cast<int>(m_fields->runSeconds);
                 std::snprintf(line, sizeof(line), "TIME  %02d:%02d.%d", total / 60, total % 60,
-                    static_cast<int>((fields.runSeconds - total) * 10.f));
+                    static_cast<int>((m_fields->runSeconds - total) * 10.f));
                 append(line);
             }
             if (featureEnabled("ui-clicks")) {
@@ -563,8 +581,8 @@ class $modify(OrbitPlayLayer, PlayLayer) {
                 std::snprintf(line, sizeof(line), "POS  %.0f / %.0f", pos.x, pos.y);
                 append(line);
             }
-            fields.hud->setString(text);
-            fields.hud->setVisible(any);
+            m_fields->hud->setString(text);
+            m_fields->hud->setVisible(any);
         }
     }
 
