@@ -14,9 +14,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Find the mod folder
+        id: find
+        shell: bash
+        run: |
+          modjson=$(find . -name mod.json -not -path "./.git/*" | head -1)
+          if [ -z "$modjson" ]; then echo "No mod.json found in this repo"; exit 1; fi
+          echo "Using mod folder: $(dirname "$modjson")"
+          echo "path=$(dirname "$modjson")" >> "$GITHUB_OUTPUT"
+
       - name: Build the mod
         id: build
         uses: geode-sdk/build-geode-mod@main
+        with:
+          path: ${{ steps.find.outputs.path }}
 
       - name: Upload the .geode file
         uses: actions/upload-artifact@v7
