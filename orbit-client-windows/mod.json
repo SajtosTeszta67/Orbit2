@@ -1,0 +1,31 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "yourname.orbit-client",
+	"name": "Orbit Client",
+	"version": "v1.0.0",
+	"developer": "YourName",
+	"description": "A mod menu with Noclip, Speedhack, Show Hitboxes and Hitboxes on Death. Press Tab to open.",
+	"tags": [
+		"cheat",
+		"interface",
+		"gameplay"
+	],
+	"settings": {
+		"menu-key": {
+			"type": "keybind",
+			"name": "Open Menu",
+			"description": "Key that opens and closes the Orbit Client menu.",
+			"default": "Tab",
+			"category": "universal"
+		},
+		"show-menu-buttons": {
+			"type": "bool",
+			"name": "Show Menu Buttons",
+			"description": "Show a button on the main menu and the pause menu that opens Orbit Client.",
+			"default": true
+		}
+	}
+}
